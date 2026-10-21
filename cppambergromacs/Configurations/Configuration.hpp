@@ -124,7 +124,7 @@ class Configuration {
 
 		Configuration(CoordinateReader* coord_reader, const string& filename, TopolInfo& topol_info) {
 			N_MOLEC= topol_info.num_molecules;
-			molecs=  new Molecule*[N_MOLEC];
+			molecs=  new Molecule*[N_MOLEC]{};
 			if(!coord_reader->readCoordinates(filename, topol_info, molecs, bounds))
 				throw runtime_error("Failed to read coordinates: " + filename);
 			special_interactions= topol_info.special_interaction;
