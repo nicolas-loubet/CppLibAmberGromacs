@@ -111,8 +111,8 @@ class Water : public Molecule {
 				// Check for special interaction
 				std::pair<std::string,std::string> key= std::make_pair(atoms[0].getAtomType(), arr_other[j].getAtomType());
 				if(special_interactions.find(key) != special_interactions.end()) {
-					s= special_interactions.at(key).first;
-					e= special_interactions.at(key).second;
+					e= special_interactions.at(key).first;
+					s= special_interactions.at(key).second;
 				} else {
 					// Combination rules: Lorentz-Berthelot
 					s= .5*(atoms[0].getSigma() + arr_other[j].getSigma());
@@ -140,8 +140,8 @@ class Water : public Molecule {
 			// Check for special interaction
 			std::pair<std::string,std::string> key= make_pair(atoms[0].getAtomType(), atom.getAtomType());
 			if(special_interactions.find(key) != special_interactions.end()) {
-				s= special_interactions.at(key).first;
-				e= special_interactions.at(key).second;
+				e= special_interactions.at(key).first;
+				s= special_interactions.at(key).second;
 			} else {
 				// Combination rules: Lorentz-Berthelot
 				s= .5*(atoms[0].getSigma() + atom.getSigma());
