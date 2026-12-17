@@ -234,7 +234,8 @@ class GromacsTopologyReader : public TopologyReader {
 				Real sigma, epsilon;
 				ss >> type1 >> type2 >> func >> sigma >> epsilon;
 				if(!ss.fail()) {
-					parameters[{type1, type2}]= {epsilon, sigma};
+					parameters[{type1, type2}]= {epsilon, sigma*10};
+					parameters[{type2, type1}]= {epsilon, sigma*10};
 					continue;
 				}
 				throw runtime_error("Error reading LJ special parameters from GROMACS topology file.");
