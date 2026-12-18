@@ -17,7 +17,7 @@ public:
 
 class MockTopologyReader : public TopologyReader {
 public:
-	TopolInfo readTopology(const std::string& filename) const override {
+	TopolInfo readTopology(const std::string& filename, const std::string& filename2= "") const override {
 		TopolInfo info;
 		info.num_molecules = 100;
 		info.num_solutes = 50;

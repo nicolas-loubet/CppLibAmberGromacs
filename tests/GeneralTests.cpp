@@ -1182,3 +1182,69 @@ TEST_CASE("CSVWriter", "[CSVWriter]") {
 		REQUIRE(std::remove((fname + string(".1")).c_str()) == 0);
 	}
 }
+
+#ifdef USE_TRICLINIC_PBC
+#include <random>
+TEST_CASE("Vector - triclinic PBC (USE_TRICLINIC_PBC)", "[Vector][PBC][Triclinic]") {
+	const double TO_ANGLE= 109.4712206344907; // acos(-1/3): truncated octahedron (BCC primitive cell)
+	PBCBox to= PBCBox::fromAngles(10, 10, 10, TO_ANGLE, TO_ANGLE, TO_ANGLE);
+	PBCBox generic= PBCBox::fromAngles(9, 12, 15, 75, 100, 68);
+	PBCBox ortho((Vector(10, 13, 8)));
+	PBCBox fcc= PBCBox::fromAngles(10, 10, 10, 60, 60, 90);   // rhombic dodecahedron (face-centered cubic = body-centered tetragonal)
+	// Body-centered orthorhombic with a != b != c, from its primitive vectors (+-Lx/2, +-Ly/2, +-Lz/2)
+	const double pa[3]= {-5, 6.5, 4}, pb[3]= {5, -6.5, 4}, pc[3]= {5, 6.5, -4};
+	auto nrm= [](const double* v) { return std::sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]); };
+	auto ang= [&nrm](const double* u, const double* v) { return std::acos((u[0]*v[0] + u[1]*v[1] + u[2]*v[2]) / (nrm(u)*nrm(v))) * 180 / Vector::PI; };
+	PBCBox bco_box= PBCBox::fromAngles(nrm(pa), nrm(pb), nrm(pc), ang(pb, pc), ang(pa, pc), ang(pa, pb));
+
+	// Brute-force oracle: nearest lattice point among i*a + j*b + k*c, |i|,|j|,|k| <= 5
+	auto brute= [](const PBCBox& B, Real dx, Real dy, Real dz) {
+		double best= 1e300;
+		for(int i= -5; i <= 5; i++) for(int j= -5; j <= 5; j++) for(int k= -5; k <= 5; k++) {
+			double X= dx - i*B.ax - j*B.bx - k*B.cx, Y= dy - j*B.by - k*B.cy, Z= dz - k*B.cz;
+			best= std::min(best, X*X + Y*Y + Z*Z);
+		}
+		return best;
+	};
+
+	SECTION("Lattice points are at distance zero and the truncated octahedron has the expected geometry") {
+		Vector o;
+		REQUIRE(distancePBC(Vector(to.ax, 0, 0), o, to) == Approx(0.0).margin(1e-3));
+		REQUIRE(distancePBC(Vector(to.ax + to.bx + to.cx, to.by + to.cy, to.cz), o, to) == Approx(0.0).margin(1e-3));
+		const double L= 2.0 * 10 / std::sqrt(3.0);                              // cubic edge of the BCC cell (a=b=c=10 is the image distance d=sqrt(3)L/2)
+		REQUIRE(to.volumeBox() == Approx(L*L*L / 2).epsilon(1e-4));             // 0.7698 d^3
+		REQUIRE(std::sqrt(to.r_in2) == Approx(std::sqrt(3.0) * L / 4).epsilon(1e-4)); // inscribed radius = d/2
+		REQUIRE(to.nrel == 7);
+		// each box is routed to the right kernel (all of them are checked against brute force below)
+		REQUIRE(to.bco);
+		REQUIRE(fcc.bco);
+		REQUIRE(bco_box.bco);
+		REQUIRE_FALSE(generic.bco);
+		REQUIRE_FALSE(ortho.bco);
+	}
+
+	SECTION("Random displacements match the brute-force minimum image (several boxes)") {
+		std::mt19937 gen(42);
+		std::uniform_real_distribution<double> u(-1.5, 1.5);
+		for(const PBCBox* B: {&to, &generic, &ortho, &fcc, &bco_box}) {
+			for(int t= 0; t < 300; t++) {
+				Real dx= u(gen) * B->x, dy= u(gen) * B->y, dz= u(gen) * B->z;
+				Real d2= squaredDistancePBC(Vector(dx, dy, dz), Vector(), *B);
+				REQUIRE(d2 == Approx(brute(*B, dx, dy, dz)).epsilon(1e-4).margin(1e-3));
+				REQUIRE(displacementPBC(Vector(dx, dy, dz), Vector(), *B).magnitude() == Approx(std::sqrt(d2)).epsilon(1e-4));
+			}
+		}
+	}
+
+	SECTION("An orthorhombic PBCBox behaves as the original formula") {
+		REQUIRE(ortho.isOrthorhombic());
+		REQUIRE(distancePBC(Vector(0, 0, 0), Vector(11, 12, 13), ortho) == Approx(std::sqrt(1.0 + 1.0 + 9.0)));
+		REQUIRE(distancePBC(Vector(0, 0, 0), Vector(5, 6.5, 4), ortho) == Approx(std::sqrt(25 + 42.25 + 16)));
+	}
+
+	SECTION("Invalid boxes are rejected") {
+		REQUIRE_THROWS(PBCBox::fromAngles(10, 10, 10, 0, 0, 0));
+		REQUIRE_THROWS(PBCBox::fromLowerTriangular(0, 0, 1, 0, 0, 1));
+	}
+}
+#endif
