@@ -386,7 +386,7 @@ class LammpsTopologyReader : public TopologyReader {
 		 * @param filename The name of the LAMMPS data file.
 		 * @return A TopolInfo struct containing the topology information.
 		 */
-		TopolInfo readTopology(const string& filename) const override {
+		TopolInfo readTopology(const string& filename, const string& /*filename2 (no usado en LAMMPS)*/= "") const override {
 			ifstream file(filename);
 			if(!file.is_open()) {
 				throw runtime_error("Error opening LAMMPS data file.");

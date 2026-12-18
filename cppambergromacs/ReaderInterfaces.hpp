@@ -37,7 +37,7 @@ struct TopolInfo {
 	map<string,int> type_Z;
 	map<string,pair<Real,Real>> type_LJparam; //0=epsilon 1=sigma
 	map<pair<string,string>,pair<Real,Real>> special_interaction;//keep ij and ji
-	Vector default_system_bounds;
+	PBCBox default_system_bounds;
 
 #ifdef DIFF_RESID_MOLECULE
 	vector<pair<string,int>> molecule_sequence;
@@ -70,7 +70,7 @@ class CoordinateReader {
 		 * @param bounds The system bounds to be modified (Vector object still not created)
 		 * @return True if the coordinates were read successfully
 		 */
-		virtual bool readCoordinates(const string& filename, const TopolInfo& topol_info, Molecule** molecs, Vector& bounds) const= 0;
+		virtual bool readCoordinates(const string& filename, const TopolInfo& topol_info, Molecule** molecs, PBCBox& bounds) const= 0;
 
 		static vector<pair<int,string>> getFileIterator(const string& directory, const string& pattern) {
 			if(pattern.find("*") == string::npos) throw runtime_error("The pattern must contain a *");
@@ -112,7 +112,12 @@ class TopologyReader {
 	public:
 		TopologyReader()= default;
 		virtual ~TopologyReader()= default;
-		virtual TopolInfo readTopology(const string& filename) const= 0;
+
+		/**
+		 * @param filename El archivo de topologia principal (prmtop, .top, system.xml, etc.)
+		 * @param filename2 Archivo auxiliar, solo usado por algunos formatos. El resto lo ignoran.
+		 */
+		virtual TopolInfo readTopology(const string& filename, const string& filename2= "") const= 0;
 };
 
 /**

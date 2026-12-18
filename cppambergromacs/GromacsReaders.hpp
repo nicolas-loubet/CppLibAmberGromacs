@@ -246,7 +246,7 @@ class GromacsTopologyReader : public TopologyReader {
 	public:
 		GromacsTopologyReader()= default;
 
-		TopolInfo readTopology(const string& filename) const override {
+		TopolInfo readTopology(const string& filename, const string& /*filename2 (no usado en GROMACS)*/= "") const override {
 			TopolInfo ti;
 			ifstream f(filename);
 			if(!f.is_open()) { cerr << "Topology not found" << endl; return ti; }
