@@ -8,13 +8,14 @@
 
 #include "AmberReaders.hpp"
 #include "GromacsReaders.hpp"
+#include "OpenMMReaders.hpp"
 #ifndef USE_VECTOR_TOPOLOGY
 #include "LammpsReaders.hpp"
 #endif
 
 class ReaderFactory {
 	public:
-		enum class ProgramFormat { AMBER, GROMACS, LAMMPS };
+		enum class ProgramFormat { AMBER, GROMACS, LAMMPS, OPENMM };
 
 		/**
 		 * Factory method to create a CoordinateReader object
@@ -28,6 +29,8 @@ class ReaderFactory {
 					return new AmberCoordinateReader();
 				case ProgramFormat::GROMACS:
 					return new GromacsCoordinateReader();
+				case ProgramFormat::OPENMM:
+					return new OpenMMCoordinateReader();
 #ifndef USE_VECTOR_TOPOLOGY
 				case ProgramFormat::LAMMPS:
 				 	return new LammpsCoordinateReader();
@@ -49,6 +52,8 @@ class ReaderFactory {
 					return new AmberTopologyReader();
 				case ProgramFormat::GROMACS:
 					return new GromacsTopologyReader();
+				case ProgramFormat::OPENMM:
+					return new OpenMMTopologyReader(); // NOTE: readTopology() still throws (stub), pending topology file format
 #ifndef USE_VECTOR_TOPOLOGY
 				case ProgramFormat::LAMMPS:
 				 	return new LammpsTopologyReader();
