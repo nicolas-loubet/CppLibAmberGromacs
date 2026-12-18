@@ -12,6 +12,8 @@
 #include "../General/Geometrics.hpp"
 #include "../ReaderInterfaces.hpp"
 #include <array>
+#include <atomic>
+#include <iostream>
 
 using namespace std;
 
@@ -23,7 +25,7 @@ class Configuration {
 	protected:
 		Molecule** molecs;
 		int        N_MOLEC;
-		Vector     bounds;
+		PBCBox     bounds;
 		map<pair<string,string>, pair<Real,Real>> special_interactions;
 
 		// =====================================================================
@@ -31,11 +33,25 @@ class Configuration {
 		//  Called inside the inner loop over all molecules.
 		// =====================================================================
 
+		/** With USE_TRICLINIC_PBC: warns if a cutoff exceeds the inscribed radius of the box. */
+		inline void checkCutoff(Real r_cut) const {
+#ifdef USE_TRICLINIC_PBC
+			if(bounds.r_in2 > 0 && r_cut*r_cut > bounds.r_in2) {
+				static std::atomic_flag warned= ATOMIC_FLAG_INIT;
+				if(!warned.test_and_set())
+					std::cerr << "Warning: a cutoff of " << r_cut << " A exceeds the inscribed radius of the periodic box (" << std::sqrt(bounds.r_in2)
+					          << " A): the minimum image convention is not enough for it" << std::endl;
+			}
+#else
+			(void)r_cut;
+#endif
+		}
+
 		/**
 		 * Returns the index (0-3) of the tetrahedral site closest to `pos`.
 		 * Returns true if that distance is within R_CUT_OFF.
 		 */
-		inline bool closestSiteIndex(const vector<Vector>& sites, const Vector& pos, const Vector& bnd, Real R_CUT_OFF, int& i_close) const {
+		inline bool closestSiteIndex(const vector<Vector>& sites, const Vector& pos, const PBCBox& bnd, Real R_CUT_OFF, int& i_close) const {
 			i_close= 0;
 			Real d_close= distancePBC(sites[0], pos, bnd);
 			for(int i= 1; i < 4; i++) {
@@ -48,7 +64,7 @@ class Configuration {
 		/**
 		 * Returns both the closest-site index and its distance. Used in defect analysis.
 		 */
-		inline pair<int,Real> closestSiteIndexAndDistance(const vector<Vector>& sites, const Vector& pos, const Vector& bnd) const {
+		inline pair<int,Real> closestSiteIndexAndDistance(const vector<Vector>& sites, const Vector& pos, const PBCBox& bnd) const {
 			int idx= 0;
 			Real d_close= distancePBC(sites[0], pos, bnd);
 			for(int i= 1; i < 4; i++) {
@@ -111,7 +127,7 @@ class Configuration {
 		int             getNMolec()          const { return N_MOLEC; }
 		const Molecule& getMolec(int id)     const { return *molecs[id-1]; }
 		Molecule*       getMolec_ptr(int id) const { return molecs[id-1]; }
-		Vector          getBounds()          const { return bounds; }
+		const PBCBox&   getBounds()          const { return bounds; }
 
 		const Water& getWater(int id) const {
 			if(molecs[id-1]->isWater()) return *static_cast<Water*>(molecs[id-1]);
@@ -165,6 +181,7 @@ class Configuration {
 		 * Returns IDs of all molecules within D_MAX_NEI of ID_CENTER.
 		 */
 		vector<int> findNearby(const int ID_CENTER, const Real D_MAX_NEI) const {
+			checkCutoff(D_MAX_NEI);
 			vector<int> nearby;
 			nearby.reserve(64);
 			for(int i= 1; i <= N_MOLEC; i++) {
@@ -180,6 +197,7 @@ class Configuration {
 		 */
 		void getNeighboursByPotential(Water* m, vector<Real>& pots, vector<int>& ids, Real** potential_matrix) {
 			const Real MAX_R_V4= 5.5;
+			checkCutoff(MAX_R_V4);
 			for(int i= 0; i < N_MOLEC; i++) {
 				if(i+1 == m->getID()) continue;
 				if(!molecs[i]->isWater()) continue;
@@ -199,6 +217,7 @@ class Configuration {
 		 * Returns all water-water potentials within MAX_V4, sorted ascending.
 		 */
 		vector<Real> getVList(const int ID_CENTER, const Real MAX_V4= 5.5) {
+			checkCutoff(MAX_V4);
 			if(!getMolec(ID_CENTER).isWater()) return {};
 			Water& w1= *static_cast<Water*>(molecs[ID_CENTER-1]);
 			vector<Real> ls;
@@ -229,6 +248,7 @@ class Configuration {
 		 * @param labels    Optional: receives original site indices if non-null (new int[4]).
 		 */
 		vector<Real> getInteractionsPerSite(const int ID, const Real R_CUT_OFF= 5.0, int* labels= nullptr) {
+			checkCutoff(R_CUT_OFF + 1.1);
 			if(!getMolec(ID).isWater()) throw invalid_argument("The molecule is not a water molecule.");
 			Water& molecule= *static_cast<Water*>(molecs[ID-1]);
 			vector<Vector> sites= tetrahedralSites(molecule);
@@ -265,6 +285,7 @@ class Configuration {
 		 * Like getInteractionsPerSite, but also sets flag_ww=true if every site has at least one water-water interaction with pot <= V_CUT_OFF.
 		 */
 		vector<Real> getInteractionsPerSite(const int ID, bool& flag_ww, const Real V_CUT_OFF= -12.0, const Real R_CUT_OFF= 5.0) {
+			checkCutoff(R_CUT_OFF + 1.1);
 			if(!getMolec(ID).isWater()) throw invalid_argument("The molecule is not a water molecule.");
 			Water& molecule= *static_cast<Water*>(molecs[ID-1]);
 			vector<Vector> sites= tetrahedralSites(molecule);
@@ -298,6 +319,7 @@ class Configuration {
 		 */
 		pair<vector<Real>,vector<Real>> getInteractionsPerSite_waterOnly(
 			const int ID, const Real V_CUT_OFF= -12.0, const Real R_CUT_OFF= 5.0) {
+			checkCutoff(R_CUT_OFF + 1.1);
 			if(!getMolec(ID).isWater()) throw invalid_argument("The molecule is not a water molecule.");
 			Water& molecule= *static_cast<Water*>(molecs[ID-1]);
 			vector<Vector> sites= tetrahedralSites(molecule);

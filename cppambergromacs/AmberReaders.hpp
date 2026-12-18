@@ -328,7 +328,7 @@ class AmberTopologyReader: public TopologyReader {
 		/**
 		 * Reads the AMBER topology file (.parm7 / .prmtop) and returns a TopolInfo object.
 		 */
-		TopolInfo readTopology(const string& filename) const override {
+		TopolInfo readTopology(const string& filename, const string& /*filename2 (no usado en AMBER)*/= "") const override {
 			TopolInfo topology;
 			ifstream file(filename);
 			if(!file.is_open()) throw runtime_error("AmberTopologyReader: cannot open file " + filename);
@@ -409,20 +409,56 @@ class AmberCoordinateReader: public CoordinateReader {
 	public:
 		AmberCoordinateReader()= default;
 
+		/**
+		 * Parses a PDB CRYST1 record into the periodic box.
+		 * @param line CRYST1 line
+		 * @param box Output box (unchanged if the function returns false)
+		 * @return false if the record does not define a valid box
+		 */
+		static bool parseCryst1(const string& line, PBCBox& box) {
+#ifndef USE_TRICLINIC_PBC
+			box= Vector(RealParser(line.substr(6,9)), RealParser(line.substr(15,9)), RealParser(line.substr(24,9)));
+			return true;
+#else
+			try {
+				auto field= [&line](size_t pos, size_t len, double def) {
+					if(line.size() <= pos) return def;
+					const string s= ToolKit::strip(line.substr(pos, len));
+					return s.empty() ? def : stod(s);
+				};
+				const double a= field(6, 9, 0), b= field(15, 9, 0), c= field(24, 9, 0);
+				double ang[3]= { field(33, 7, 90), field(40, 7, 90), field(47, 7, 90) };
+				const double AMBER_TO_ANGLE= 109.471219, PDB_ROUNDING= 0.005;
+				bool orthorhombic= true;
+				for(double& v: ang) {
+					if(std::fabs(v - AMBER_TO_ANGLE) <= PDB_ROUNDING) v= AMBER_TO_ANGLE;
+					if(std::fabs(v - 90.0) > 1e-4) orthorhombic= false;
+				}
+				if(!(a > 0 && b > 0 && c > 0)) return false;
+				box= orthorhombic ? PBCBox(Vector(a, b, c)) : PBCBox::fromAngles(a, b, c, ang[0], ang[1], ang[2]);
+				return true;
+			} catch(const std::exception&) {
+				return false;
+			}
+#endif
+		}
+
 #ifndef USE_FAST_READER
 		/**
 		 * Reads a PDB coordinate file, handling molecules split across multiple residues.
 		 * Each TER record advances the molecule counter.
 		 */
-		bool readCoordinates(const string& filename, const TopolInfo& topol_info, Molecule** molecs, Vector& bounds) const override {
+		bool readCoordinates(const string& filename, const TopolInfo& topol_info, Molecule** molecs, PBCBox& bounds) const override {
 			ifstream f(filename);
 			if(!f.is_open()) { cout << "Failed to open file " << filename << endl; return false; }
 			if(!molecs) return false;
 
 			string line;
 			getline(f, line);
-			if(line.rfind("CRYST1", 0) == 0)
-				bounds= Vector(RealParser(line.substr(6,9)), RealParser(line.substr(15,9)), RealParser(line.substr(24,9)));
+			if(line.rfind("CRYST1", 0) == 0 && !parseCryst1(line, bounds)) {
+				cout << "Invalid CRYST1 record in " << filename << endl;
+				return false;
+			}
 			f.clear();
 			f.seekg(0);
 
@@ -471,14 +507,16 @@ class AmberCoordinateReader: public CoordinateReader {
 		 * Assumes the PDB is perfectly ordered and each ATOM...TER block maps
 		 * exactly to one molecule in topology order.
 		 */
-		bool readCoordinates(const string& filename, const TopolInfo& topol_info, Molecule** molecs, Vector& bounds) const override {
+		bool readCoordinates(const string& filename, const TopolInfo& topol_info, Molecule** molecs, PBCBox& bounds) const override {
 			ifstream f(filename);
 			if(!f.is_open()) { cout << "Failed to open file " << filename << endl; return false; }
 
 			string line;
 			getline(f, line);
-			if(line.rfind("CRYST1", 0) == 0)
-				bounds= Vector(RealParser(line.substr(6,9)), RealParser(line.substr(15,9)), RealParser(line.substr(24,9)));
+			if(line.rfind("CRYST1", 0) == 0 && !parseCryst1(line, bounds)) {
+				cout << "Invalid CRYST1 record in " << filename << endl;
+				return false;
+			}
 
 			for(int i= 0; i < topol_info.num_molecules; i++) {
 				const auto& atom_data= topol_info.atom_type_name_charge_mass[i];
