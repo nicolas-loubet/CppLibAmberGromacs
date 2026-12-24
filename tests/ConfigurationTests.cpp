@@ -166,6 +166,7 @@ TEST_CASE("Configuration - GROMACS: extended interaction checks", "[Configuratio
 
 // ===================== LAMMPS TESTS (expanded) =======================
 
+#ifndef USE_VECTOR_TOPOLOGY // LAMMPS is excluded from that build
 TEST_CASE("Configuration - LAMMPS: extended interaction checks", "[Configuration][LAMMPS]") {
 	std::string data = "../files/lammps_system.data";
 	std::string traj = "../files/lammps_traj_minimized_9A.xyz";
@@ -199,6 +200,7 @@ TEST_CASE("Configuration - LAMMPS: extended interaction checks", "[Configuration
 	delete top_reader;
 	delete coord_reader;
 }
+#endif
 
 // ===================== CONFIGURATION BULK TESTS =======================
 
@@ -373,6 +375,7 @@ TEST_CASE("ConfigurationBulk - GROMACS: core methods sanity and v4 hand-check", 
 
 // ===================== CONFIGURATION BULK WITH LAMMPS =======================
 
+#ifndef USE_VECTOR_TOPOLOGY // LAMMPS is excluded from that build
 TEST_CASE("ConfigurationBulk - LAMMPS: core methods sanity and v4 hand-check", "[ConfigurationBulk][LAMMPS]") {
 	std::string data = "../files/lammps_system.data";
 	std::string traj = "../files/lammps_traj_minimized_9A.xyz";
@@ -397,6 +400,7 @@ TEST_CASE("ConfigurationBulk - LAMMPS: core methods sanity and v4 hand-check", "
 	delete top_reader;
 	delete coord_reader;
 }
+#endif
 
 // ===================== DEFECT INFO TESTS =======================
 

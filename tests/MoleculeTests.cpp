@@ -231,8 +231,8 @@ TEST_CASE("Atom - Coulomb Potential", "[Atom]") {
 	}
 
 	SECTION("Should handle extreme charges") {
-		a1.setCharge(std::numeric_limits<float>::max());
-		a2.setCharge(-std::numeric_limits<float>::max());
+		a1.setCharge(std::numeric_limits<Real>::max());
+		a2.setCharge(-std::numeric_limits<Real>::max());
 		Real potential = a1.getCoulombPotential(a2, box);
 		REQUIRE((std::isinf(potential) || std::isnan(potential)));
 	}

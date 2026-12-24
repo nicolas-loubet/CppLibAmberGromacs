@@ -65,11 +65,13 @@ TEST_CASE("ReaderFactory - CoordinateReader creation", "[ReaderFactory][Coordina
 		delete reader;
 	}
 
+#ifndef USE_VECTOR_TOPOLOGY
 	SECTION("Should create a LammpsCoordinateReader for LAMMPS format") {
 		CoordinateReader* reader = ReaderFactory::createCoordinateReader(ReaderFactory::ProgramFormat::LAMMPS);
 		REQUIRE(dynamic_cast<LammpsCoordinateReader*>(reader) != nullptr);
 		delete reader;
 	}
+#endif
 
 	SECTION("Should throw an error for unsupported coordinate format") {
 		REQUIRE_THROWS_AS(ReaderFactory::createCoordinateReader(static_cast<ReaderFactory::ProgramFormat>(999)), std::runtime_error);
@@ -89,11 +91,13 @@ TEST_CASE("ReaderFactory - TopologyReader creation", "[ReaderFactory][TopologyRe
 		delete reader;
 	}
 
+#ifndef USE_VECTOR_TOPOLOGY
 	SECTION("Should create a LammpsTopologyReader for LAMMPS format") {
 		TopologyReader* reader = ReaderFactory::createTopologyReader(ReaderFactory::ProgramFormat::LAMMPS);
 		REQUIRE(dynamic_cast<LammpsTopologyReader*>(reader) != nullptr);
 		delete reader;
 	}
+#endif
 
 	SECTION("Should throw an error for unsupported topology format") {
 		REQUIRE_THROWS_AS(ReaderFactory::createTopologyReader(static_cast<ReaderFactory::ProgramFormat>(999)), std::runtime_error);
