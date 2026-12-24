@@ -7,6 +7,7 @@
  */
 
 #include "AmberReaders.hpp"
+#include "AmberNetCDFReaders.hpp"
 #include "GromacsReaders.hpp"
 #include "OpenMMReaders.hpp"
 #ifndef USE_VECTOR_TOPOLOGY
@@ -15,7 +16,7 @@
 
 class ReaderFactory {
 	public:
-		enum class ProgramFormat { AMBER, GROMACS, LAMMPS, OPENMM };
+		enum class ProgramFormat { AMBER, GROMACS, LAMMPS, OPENMM, AMBER_NETCDF };
 
 		/**
 		 * Factory method to create a CoordinateReader object
@@ -27,6 +28,8 @@ class ReaderFactory {
 			switch(format) {
 				case ProgramFormat::AMBER:
 					return new AmberCoordinateReader();
+				case ProgramFormat::AMBER_NETCDF:
+					return new AmberNetCDFCoordinateReader();
 				case ProgramFormat::GROMACS:
 					return new GromacsCoordinateReader();
 				case ProgramFormat::OPENMM:
@@ -49,6 +52,7 @@ class ReaderFactory {
 		static TopologyReader* createTopologyReader(ProgramFormat format) {
 			switch(format) {
 				case ProgramFormat::AMBER:
+				case ProgramFormat::AMBER_NETCDF: // same prmtop
 					return new AmberTopologyReader();
 				case ProgramFormat::GROMACS:
 					return new GromacsTopologyReader();

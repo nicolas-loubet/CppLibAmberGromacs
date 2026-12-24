@@ -1,7 +1,7 @@
 # CppLibAmberGromacs
 Library for handling AMBER, GROMACS and LAMMPS molecular dynamics files.
 
-### Version: 2.4.0
+### Version: 2.4.1
 
 ## Authors
 
@@ -27,6 +27,19 @@ Library for handling AMBER, GROMACS and LAMMPS molecular dynamics files.
 - USE_VECTOR_TOPOLOGY: Stores per-molecule atom data as `vector` instead of `map` during topology reading. Dramatically reduces RAM usage for large systems. Incompatible with LAMMPS (enabling this flag excludes the LAMMPS reader from the build).
 
 - USE_TRICLINIC_PBC (alias: USE_TRUNCATED_OCTAHEDRON): Periodic boundary conditions for general triclinic boxes (truncated octahedron, rhombic dodecahedron, any `a != b != c` with arbitrary angles) instead of orthorhombic boxes only. See the section below. Without this flag everything behaves exactly as before.
+
+## AMBER NetCDF trajectories
+
+Frames are read directly from the trajectory (classic or 64-bit offset NetCDF; NetCDF-4/HDF5 is not supported; no external library needed):
+
+```cpp
+TopolInfo topol= ReaderFactory::createTopologyReader(ReaderFactory::ProgramFormat::AMBER_NETCDF)->readTopology("topology.top");
+CoordinateReader* reader= ReaderFactory::createCoordinateReader(ReaderFactory::ProgramFormat::AMBER_NETCDF);
+reader->setFrame(999); // 0-based: frame 1000 in cpptraj
+ConfigurationBulk conf(reader, "prod.mdcrd", topol);
+```
+
+`AmberNetCDFCoordinateReader::countFrames(file)` gives the number of frames. Non-orthorhombic boxes require `USE_TRICLINIC_PBC`.
 
 ## Rotated coordinates (aligned trajectories)
 

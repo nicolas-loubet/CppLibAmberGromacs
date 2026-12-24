@@ -9,3 +9,4 @@
 #include "TriclinicSignatureTests.cpp"
 #include "RotationTests.cpp"
 #include "LipidPBCTests.cpp"
+#include "NetCDFTests.cpp"

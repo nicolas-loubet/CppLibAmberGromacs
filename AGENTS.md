@@ -156,6 +156,12 @@ struct TopolInfo {
 
 ---
 
+### 5.1 AMBER NetCDF trajectories
+
+- `ProgramFormat::AMBER_NETCDF` (`AmberNetCDFReaders.hpp`): same prmtop, frame chosen with `setFrame()` (0-based), `countFrames(file)`.
+- Water = O,H,H (+ massless extra point) from the topology; the file has no residue names.
+- Only NetCDF classic / 64-bit offset. A non-orthorhombic box throws without `USE_TRICLINIC_PBC`.
+
 ## 6. Configuration
 
 ### 6.1 Construction
