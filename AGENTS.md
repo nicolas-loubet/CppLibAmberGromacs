@@ -26,12 +26,36 @@ Define before including the main header:
 | `CONSOLE_WIDTH` | Integer, controls progress bar width (default 150) |
 | `USE_FAST_READER` | AMBER only: fast sequential PDB reader. Assumes perfectly ordered PDB where each ATOM...TER block = one molecule in topology order |
 | `USE_VECTOR_TOPOLOGY` | Stores per-molecule atom data as `vector` instead of `map`. Reduces RAM for large systems. **Incompatible with LAMMPS** (excludes LAMMPS reader from build) |
+| `USE_TRICLINIC_PBC` (alias `USE_TRUNCATED_OCTAHEDRON`) | General triclinic periodic boxes (truncated octahedron, rhombic dodecahedron, any lengths/angles). `PBCBox` becomes a struct instead of an alias of `Vector`. See section 2.1 |
 
 ```cpp
 #define NOHUP
 // #define USE_VECTOR_TOPOLOGY
 #include <CppLibAmberGromacs.hpp>
 ```
+
+### 2.1 Triclinic PBC (`USE_TRICLINIC_PBC`)
+
+Rules for any code that touches the periodic box:
+
+- Type the box as `PBCBox` (`const PBCBox&` in parameters), **never as `Vector`**. Without the flag `PBCBox` is an alias of `Vector`, so this costs nothing; with the flag a `Vector` argument builds a temporary `PBCBox` on every call.
+- The three PBC functions in `Vector.hpp` (`distancePBC`, `squaredDistancePBC`, `displacementPBC`) are the only place that implements the minimum image. Do not write `x -= L * floor(x / L + 0.5)` by hand elsewhere.
+- Box layout: lower-triangular, `a=(ax,0,0)`, `b=(bx,by,0)`, `c=(cx,cy,cz)`, in Å. `box.x/.y/.z` are |a|, |b|, |c|; `box.z` is not the height (use `box.cz`). A default `PBCBox` is empty (no wrapping).
+- Factories: `PBCBox::fromAngles(a,b,c,alpha,beta,gamma)` (degrees) and `PBCBox::fromLowerTriangular(ax,bx,by,cx,cy,cz)`; both throw `std::invalid_argument` on invalid boxes. `PBCBox(Vector)` is orthorhombic. `volumeBox()` is the cell volume, `isOrthorhombic()` the 90-degree check, and `Vector(box)` gives the lengths.
+- Truncated octahedron: `a=b=c=d` (image distance, what AMBER writes), BCC cubic edge `L = 2d/sqrt(3)`, `V = 0.7698 d^3`, inscribed radius `d/2`.
+- Kernel selection happens in the `PBCBox` constructor: orthorhombic (plain formula), body-centered orthorhombic (`box.bco`, branch-free; BCC, truncated octahedron, rhombic dodecahedron, BCC with `a != b != c`), or general triclinic (descent with Voronoi-relevant vectors). All three are exact. Build the box once and pass it by reference; `getBounds()` returns `const PBCBox&`.
+- Valid cutoffs are up to the inscribed radius `sqrt(box.r_in2)`. `Configuration::checkCutoff(r)` warns once (to `stderr`) when a cutoff exceeds it; call it at the start of any new function that takes a cutoff.
+- Reader contract (box source per format):
+
+| Reader | Box |
+|---|---|
+| AMBER PDB (`AmberCoordinateReader::parseCryst1`) | `CRYST1` lengths and angles; 109.47 is restored to 109.471219 within the PDB rounding (0.005 deg) |
+| OpenMM `system.xml` (`OpenMMTopologyReader::boxFromPeriodicVectors`) | `<PeriodicBoxVectors>`, nm to Å, must be in reduced form |
+| OpenMM `.dcd` (`OpenMMCoordinateReader::boxFromDcdCell`) | cell `(a, gamma, b, beta, alpha, c)`; cosines if all in [-1,1], else degrees |
+| GROMACS, LAMMPS | lengths only (orthorhombic); triclinic files are **not supported yet** |
+
+- Without the flag the original orthorhombic behavior is unchanged, bit for bit. Test both builds: `g++ -std=c++17 -O2 [-DUSE_TRICLINIC_PBC] tests/TestAll.cpp`. Compile with `-O3 -march=native` (at least `-msse4.1`) when using the flag.
+- Real-data tests are hidden (`[RealData]`) and read `CPPAG_AMBER_TO_DIR` (`conf-1.pdb`, `topology.prmtop`) and `CPPAG_OPENMM_PDB`, `CPPAG_OPENMM_XML`, `CPPAG_OPENMM_DCD`; they skip themselves if the variables are not set.
 
 ---
 
@@ -40,6 +64,7 @@ Define before including the main header:
 | Name | Underlying type |
 |---|---|
 | `Real` | `float` or `double` (defined globally, typically `float`) |
+| `PBCBox` | Periodic box. Alias of `Vector` (3 lengths) without `USE_TRICLINIC_PBC`; triclinic box struct with it |
 | `NOT_CLASSIFIED` | `#define NOT_CLASSIFIED -314159265` — sentinel for unclassified molecules |
 
 ---
@@ -117,7 +142,7 @@ struct TopolInfo {
     map<string,string> name_type;                  // atom_name -> type
     map<string,int>    number_of_each_different_molecule;
     map<string,int>    number_of_atoms_per_different_molecule;
-    Vector             default_system_bounds;
+    PBCBox             default_system_bounds;
 };
 ```
 
@@ -139,7 +164,7 @@ Configuration conf(reader, filename, ti);
 
 ```cpp
 int     conf.getNMolec();            // total number of molecules
-Vector  conf.getBounds();            // box dimensions in Å
+const PBCBox&  conf.getBounds();     // periodic box in Å
 const Molecule& conf.getMolec(int id);  // 1-indexed
 Molecule*       conf.getMolec_ptr(int id);
 const Water&    conf.getWater(int id);  // throws if not water
@@ -337,11 +362,11 @@ vector<vector<Real>> op = conf.orderParameter(mol_id);
 vector<int> nearby = conf.findNearby(int ID_CENTER, Real D_MAX_NEI);
 
 // Intra-molecule atom neighbours (for ConfigurationLipid chain tracing)
-vector<int> near_atoms = mol.findNearbyAtoms(int ID_CENTER, Real D_MAX, const Vector& bounds);
+vector<int> near_atoms = mol.findNearbyAtoms(int ID_CENTER, Real D_MAX, const PBCBox& bounds);
 
 // Particle distances (PBC-aware)
 Real d = particleA.distanceTo(particleB, bounds);
-Real d = distancePBC(vectorA, vectorB, box);
+Real d = distancePBC(vectorA, vectorB, box);   // box: PBCBox (a Vector converts implicitly); also squaredDistancePBC, displacementPBC
 ```
 
 ---
