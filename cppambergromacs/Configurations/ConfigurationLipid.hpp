@@ -120,7 +120,7 @@ class ConfigurationLipid: public Configuration {
 					int  n_H=   0;
 					for(int k: atom_ids) {
 						if(getMolec(ID_MOLEC).getAtom(k).getZ() != 1) continue;
-						Vector CH= getMolec(ID_MOLEC).getAtom(carbon_id).getPosition() - getMolec(ID_MOLEC).getAtom(k).getPosition();
+						Vector CH= displacementPBC(getMolec(ID_MOLEC).getAtom(carbon_id).getPosition(), getMolec(ID_MOLEC).getAtom(k).getPosition(), bounds);
 						Real z= (CH / CH.magnitude()).z;
 						order+= 0.5 * (3*z*z - 1);
 						n_H++;
