@@ -435,7 +435,7 @@ class GromacsCoordinateReader : public CoordinateReader {
 	public:
 		GromacsCoordinateReader()= default;
 
-		bool readCoordinates(const string& filename, const TopolInfo& topol_info, Molecule** molecs, Vector& bounds) const override {
+		bool readCoordinates(const string& filename, const TopolInfo& topol_info, Molecule** molecs, PBCBox& bounds) const override {
 			ifstream f(filename);
 			if(!f.is_open()) { cout << "Error: Failed to open file " << filename << endl; return false; }
 			if(!molecs) return false;

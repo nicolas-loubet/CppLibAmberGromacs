@@ -56,7 +56,7 @@ class Atom : public Particle{
 		 * @param bounds The coordinate of the last point, so the components are the width, height and length
 		 * @return The potential energy in kJ/mol between the two atoms
 		 */
-		Real getCoulombPotential(const Atom& a, const Vector& bounds) const {
+		Real getCoulombPotential(const Atom& a, const PBCBox& bounds) const {
 			return (K_COULOMB*charge*a.getCharge()) / distanceTo(a,bounds);
 		}
 

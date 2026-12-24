@@ -118,7 +118,7 @@ class Molecule : public Particle{
 		 * @param bounds Vector with the size of the box for PBC
 		 * @return A vector<int> with the IDs of the atoms
 		 */
-		inline std::vector<int> findNearbyAtoms(const int ID_CENTER, const Real D_MAX_NEI, const Vector& bounds) const {
+		inline std::vector<int> findNearbyAtoms(const int ID_CENTER, const Real D_MAX_NEI, const PBCBox& bounds) const {
 			std::vector<int> i_nearby;
 
 			for(int i= 1; i <= n_atoms; i++) {

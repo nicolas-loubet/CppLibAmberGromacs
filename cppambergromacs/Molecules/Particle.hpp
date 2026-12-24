@@ -52,7 +52,7 @@ class Particle{
 		 * @param box The box size
 		 * @return The distance between the two particles
 		 */
-		Real distanceTo(const Particle& other, const Vector& box) const {
+		Real distanceTo(const Particle& other, const PBCBox& box) const {
 			return distancePBC(pos, other.getPosition(), box);
 		}
 };

@@ -8,7 +8,7 @@
 // Mock concrete classes for testing abstract interfaces
 class MockCoordinateReader : public CoordinateReader {
 public:
-	bool readCoordinates(const std::string& filename, const TopolInfo& topol_info, Molecule** molecs, Vector& bounds) const override {
+	bool readCoordinates(const std::string& filename, const TopolInfo& topol_info, Molecule** molecs, PBCBox& bounds) const override {
 		// Mock: return true if filename is non-empty and topol_info is valid
 		if(molecs == nullptr) return false;
 		return !filename.empty() && topol_info.num_molecules >= 0;
@@ -194,7 +194,7 @@ TEST_CASE("CoordinateReader - Reading coordinates", "[CoordinateReader]") {
 	TopolInfo topol_info;
 	topol_info.num_molecules = 10;
 	std::vector<Molecule*> molecs(10, nullptr);
-	Vector bounds;
+	PBCBox bounds;
 
 	SECTION("Should read coordinates with valid file") {
 		REQUIRE(reader.readCoordinates("valid.gro", topol_info, molecs.data(), bounds) == true);

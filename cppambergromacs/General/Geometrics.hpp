@@ -56,7 +56,7 @@ namespace Geometrics {
 	 * @param bounds Periodic box dimensions
 	 * @return An array with the positions of the oxygen and the two hydrogens, in that order
 	 */
-	Vector* checkPBC(Vector O, Vector H1, Vector H2, Vector bounds) {
+	Vector* checkPBC(Vector O, Vector H1, Vector H2, const PBCBox& bounds) {
 		Vector* output= new Vector[3];
 
 		output[0]= Vector(O.x,O.y,O.z);
@@ -113,7 +113,7 @@ namespace Geometrics {
 	 * @param H2_real Position of the second hydrogen
 	 * @param bounds Periodic box dimensions
 	 */
-	TetrahedronVertices getPerfectTetrahedron(Vector O_real, Vector H1_real, Vector H2_real, Vector bounds) {
+	TetrahedronVertices getPerfectTetrahedron(Vector O_real, Vector H1_real, Vector H2_real, const PBCBox& bounds) {
 		Vector* pbc_vectors= checkPBC(O_real, H1_real, H2_real, bounds);
 		Vector O= pbc_vectors[0];
 		Vector H1= pbc_vectors[1];
@@ -287,7 +287,7 @@ namespace Geometrics {
 	 * @param bounds The coordinate of the last point, so the components are the width, height and length
 	 * @return A Plane object
 	 */
-	Plane getPlaneFromPoints(Vector a, Vector b, Vector c, Vector bounds) {
+	Plane getPlaneFromPoints(Vector a, Vector b, Vector c, const PBCBox& bounds) {
 		Vector normal= (b - a) % (c - a);
 		normal.normalize();
 		return Plane(normal, - (normal * a));
@@ -310,7 +310,7 @@ namespace Geometrics {
 	 * @param bounds The coordinate of the last point, so the components are the width, height and length
 	 * @return Real The distance perpendicular to the line up to the point P
 	 */
-	Real distanceToLine(Line line, Vector P, Vector bounds) {
+	Real distanceToLine(Line line, Vector P, const PBCBox& bounds) {
 		Real dist_P_P0= distancePBC(P,line.point,bounds);
 		return std::sin( getAngle(P, line.point, line.point+line.dir, bounds) )*dist_P_P0;
 	}

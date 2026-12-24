@@ -50,7 +50,7 @@ class Water : public Molecule {
 		 * @param bounds The coordinate of the last point, so the components are the width, height and length
 		 * @return true if the two molecules form an HB
 		 */
-		bool isHB(const Water& m, const Vector& bounds, const Real MAX_D_HB= 3.5, const Real MAX_A_HB= 30) const {
+		bool isHB(const Water& m, const PBCBox& bounds, const Real MAX_D_HB= 3.5, const Real MAX_A_HB= 30) const {
 			Real d= distanceTo(m, bounds);
 			if(d > MAX_D_HB) return false;
 			if(d < 0.01)     return false;
@@ -72,7 +72,7 @@ class Water : public Molecule {
 		 * @param bounds The coordinate of the last point, so the components are the width, height and length
 		 * @return The L-J potential energy in kJ/mol between the two molecules
 		 */
-		Real getLJPotential(const Particle& m, const Real s, const Real e, const Vector& bounds) const {
+		Real getLJPotential(const Particle& m, const Real s, const Real e, const PBCBox& bounds) const {
 			const Real s_over_R= s/distanceTo(m,bounds);
 			return 4*e*(pow(s_over_R,12)-pow(s_over_R,6));
 		}
@@ -83,7 +83,7 @@ class Water : public Molecule {
 		 * @param bounds The coordinate of the last point, so the components are the width, height and length
 		 * @return the potential energy in kJ/mol of the interaction between this two molecules
 		 */
-		Real potentialWith(const Water& m, const Vector& bounds) const {
+		Real potentialWith(const Water& m, const PBCBox& bounds) const {
 			Real Vtot= getLJPotential(m, atoms[0].getSigma(), atoms[0].getEpsilon(), bounds);
 
 			Atom* arr_other= m.getAtoms();
@@ -101,7 +101,7 @@ class Water : public Molecule {
 		 * @param special_interactions Map of special interactions
 		 * @return the potential energy in kJ/mol of the interaction between this two molecules
 		 */
-		Real potentialWith(const Molecule& m, const Vector& bounds, const std::map<std::pair<std::string,std::string>, std::pair<Real,Real>>& special_interactions) const {
+		Real potentialWith(const Molecule& m, const PBCBox& bounds, const std::map<std::pair<std::string,std::string>, std::pair<Real,Real>>& special_interactions) const {
 			Atom* arr_other= m.getAtoms();
 			Real Vtot= 0.0;
 
@@ -134,7 +134,7 @@ class Water : public Molecule {
 		 * @param special_interactions Map of special interactions
 		 * @return the potential energy in kJ/mol of the interaction between this two molecules
 		 */
-		Real potentialWith(const Atom& atom, const Vector& bounds, const std::map<std::pair<std::string,std::string>, std::pair<Real,Real>>& special_interactions) const {
+		Real potentialWith(const Atom& atom, const PBCBox& bounds, const std::map<std::pair<std::string,std::string>, std::pair<Real,Real>>& special_interactions) const {
 			Real s,e;
 
 			// Check for special interaction
@@ -162,7 +162,7 @@ class Water : public Molecule {
 		 * @param bounds The coordinate of the last point, so the components are the width, height and length
 		 * @return the potential energy in kJ/mol of the interaction between this two molecules
 		 */
-		Real potentialWith_discriminated(const Atom& atom, const Vector& bounds,
+		Real potentialWith_discriminated(const Atom& atom, const PBCBox& bounds,
 										 SiteQuantity& atom_mapnames_quantity_atoms_complete,
 										 SiteEnergy& atom_mapnames_Coulomb_atoms_complete,
 										 SiteEnergy& atom_mapnames_VLJ_atoms_complete,
@@ -198,7 +198,7 @@ class Water : public Molecule {
 		 * @param bounds The coordinate of the last point, so the components are the width, height and length
 		 * @return the potential energy in kJ/mol of the interaction between this two molecules
 		 */
-		Real potentialWith_discriminated(const Water& m, const Vector& bounds,
+		Real potentialWith_discriminated(const Water& m, const PBCBox& bounds,
 			                             SiteQuantity& atom_mapnames_quantity_atoms_complete,
 			                             SiteEnergy& atom_mapnames_Coulomb_atoms_complete,
 			                             SiteEnergy& atom_mapnames_VLJ_atoms_complete,
