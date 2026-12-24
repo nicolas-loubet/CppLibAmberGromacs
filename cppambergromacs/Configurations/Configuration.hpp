@@ -10,6 +10,7 @@
 #include "../General/ToolKit.hpp"
 #include "../General/Sorter.hpp"
 #include "../General/Geometrics.hpp"
+#include "../General/RotationFit.hpp"
 #include "../ReaderInterfaces.hpp"
 #include <array>
 #include <atomic>
@@ -171,6 +172,54 @@ class Configuration {
 			for(int i= 0; i < N_MOLEC; i++) delete molecs[i];
 			delete[] molecs;
 			molecs= nullptr;
+		}
+
+		// =====================================================================
+		//  ROTATED COORDINATES
+		// =====================================================================
+
+		/**
+		 * Declares this configuration as a rigid rotation of `ref` (same frame, e.g. before an alignment).
+		 * The rotation is fitted from the intramolecular vectors, so translations and re-imaging of whole
+		 * molecules do not matter. Coordinates are not modified: the PBC functions take the rotation into
+		 * account through getBounds().
+		 * @param ref The same frame without the rotation (it is not needed afterwards)
+		 * @throws std::runtime_error if the systems or boxes differ, or the fit is not a rigid rotation
+		 */
+		void setRotationFrom(const Configuration& ref) {
+			if(N_MOLEC != ref.N_MOLEC) throw runtime_error("setRotationFrom: different number of molecules");
+			if(!bounds.hasEqualShape(ref.bounds)) throw runtime_error("setRotationFrom: different periodic boxes");
+
+			vector<pair<Vector,Vector>> vectors; // (reference in the box frame, this)
+			for(int m= 0; m < N_MOLEC; m++) {
+				const int n= molecs[m]->getNAtoms();
+				if(n != ref.molecs[m]->getNAtoms()) throw runtime_error("setRotationFrom: different molecules");
+				for(int a= 2; a <= n; a++)
+				{
+					const Vector p1= ref.molecs[m]->getAtom(1).getPosition(), pa= ref.molecs[m]->getAtom(a).getPosition();
+					const Vector v= molecs[m]->getAtom(a).getPosition() - molecs[m]->getAtom(1).getPosition();
+					Vector u= pa - p1;
+					// The reference may be split by the boundary while this one is whole...
+					if(std::fabs(u.magnitude() - v.magnitude()) > 0.02) u= displacementPBC(pa, p1, ref.bounds);
+					// ...or the other way around: then the vector is useless before knowing the rotation
+					if(v.magnitude() - u.magnitude() > 1) continue;
+					vectors.emplace_back(ref.bounds.rot.toBoxFrame(u), v);
+				}
+			}
+			const Rotation rot= RotationFit::fit(vectors);
+
+			// Every molecule must match the reference up to a common translation and a lattice vector
+			PBCBox box= ref.bounds;
+			box.rot= Rotation();
+			Vector t0;
+			for(int m= 0; m < N_MOLEC; m++) {
+				const Vector p= rot.toBoxFrame(molecs[m]->getAtom(1).getPosition());
+				const Vector t= p - ref.bounds.rot.toBoxFrame(ref.molecs[m]->getAtom(1).getPosition());
+				if(m == 0) t0= t;
+				else if(distancePBC(t, t0, box) > 0.05)
+					throw runtime_error("setRotationFrom: molecule " + std::to_string(m+1) + " does not match the reference (different frame, or re-imaged after rotating)");
+			}
+			bounds.rot= rot;
 		}
 
 		// =====================================================================

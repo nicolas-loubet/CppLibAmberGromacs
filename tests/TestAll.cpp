@@ -7,4 +7,5 @@
 #include "GeneralTests.cpp"
 #include "ConfigurationTests.cpp"
 #include "TriclinicSignatureTests.cpp"
+#include "RotationTests.cpp"
 #include "LipidPBCTests.cpp"

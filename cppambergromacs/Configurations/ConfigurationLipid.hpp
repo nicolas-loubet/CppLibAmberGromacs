@@ -109,6 +109,7 @@ class ConfigurationLipid: public Configuration {
 		vector<vector<Real>> orderParameter(const int ID_MOLEC) {
 			vector<int>          CH3_list= findCH3(ID_MOLEC);
 			vector<vector<Real>> order_per_chain(3, vector<Real>(22, 0.0));
+			const Vector         normal= bounds.rot.toLabFrame(Vector(0,0,1)); // membrane normal in the coordinates frame
 
 			for(int i= 0; i < (int)CH3_list.size(); i++) {
 				auto [sn, chain]= analyzeChain(ID_MOLEC, CH3_list[i]);
@@ -121,7 +122,7 @@ class ConfigurationLipid: public Configuration {
 					for(int k: atom_ids) {
 						if(getMolec(ID_MOLEC).getAtom(k).getZ() != 1) continue;
 						Vector CH= displacementPBC(getMolec(ID_MOLEC).getAtom(carbon_id).getPosition(), getMolec(ID_MOLEC).getAtom(k).getPosition(), bounds);
-						Real z= (CH / CH.magnitude()).z;
+						Real z= (CH / CH.magnitude()).dot(normal);
 						order+= 0.5 * (3*z*z - 1);
 						n_H++;
 					}

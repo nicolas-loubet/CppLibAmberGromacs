@@ -1,7 +1,7 @@
 # CppLibAmberGromacs
 Library for handling AMBER, GROMACS and LAMMPS molecular dynamics files.
 
-### Version: 2.3.8
+### Version: 2.4.0
 
 ## Authors
 
@@ -27,6 +27,20 @@ Library for handling AMBER, GROMACS and LAMMPS molecular dynamics files.
 - USE_VECTOR_TOPOLOGY: Stores per-molecule atom data as `vector` instead of `map` during topology reading. Dramatically reduces RAM usage for large systems. Incompatible with LAMMPS (enabling this flag excludes the LAMMPS reader from the build).
 
 - USE_TRICLINIC_PBC (alias: USE_TRUNCATED_OCTAHEDRON): Periodic boundary conditions for general triclinic boxes (truncated octahedron, rhombic dodecahedron, any `a != b != c` with arbitrary angles) instead of orthorhombic boxes only. See the section below. Without this flag everything behaves exactly as before.
+
+## Rotated coordinates (aligned trajectories)
+
+PDB and DCD files do not store the rotation applied by an alignment. If you have the same frame without it:
+
+```cpp
+ConfigurationBulk conf(reader, "aligned.pdb", topology);
+ConfigurationBulk ref (reader, "original.pdb", topology);
+conf.setRotationFrom(ref); // ref is not needed afterwards
+```
+
+`conf` keeps its coordinates; PBC distances, neighbours and the lipid order parameter take the rotation into account.
+It throws `std::runtime_error` if the systems differ, the boxes differ, or the molecules do not match the reference
+(for instance, if they were re-imaged after rotating).
 
 ## Triclinic periodic boxes (`USE_TRICLINIC_PBC`)
 

@@ -343,6 +343,35 @@ inline std::ostream& operator <<(std::ostream& o, const Vector& v) {
 	return o;
 }
 
+/**
+ * Rigid rotation of the coordinates with respect to the axes of the periodic box: lab = R * box.
+ * Inactive (identity) by default.
+ */
+struct Rotation {
+	Real m[9];   // row-major R
+	bool active;
+
+	Rotation(): m{1,0,0, 0,1,0, 0,0,1}, active(false) {}
+
+	/** From the images of the x, y and z axes (columns of R), which must be orthonormal */
+	Rotation(const Vector& cx, const Vector& cy, const Vector& cz): m{cx.x,cy.x,cz.x, cx.y,cy.y,cz.y, cx.z,cy.z,cz.z}, active(true) {}
+
+	/** R^T * (x,y,z), in place */
+	PBC_FORCE_INLINE void toBoxFrame(Real& x, Real& y, Real& z) const {
+		const Real a= x, b= y, c= z;
+		x= m[0]*a + m[3]*b + m[6]*c; y= m[1]*a + m[4]*b + m[7]*c; z= m[2]*a + m[5]*b + m[8]*c;
+	}
+
+	/** R * (x,y,z), in place */
+	PBC_FORCE_INLINE void toLabFrame(Real& x, Real& y, Real& z) const {
+		const Real a= x, b= y, c= z;
+		x= m[0]*a + m[1]*b + m[2]*c; y= m[3]*a + m[4]*b + m[5]*c; z= m[6]*a + m[7]*b + m[8]*c;
+	}
+
+	Vector toBoxFrame(Vector v) const { toBoxFrame(v.x, v.y, v.z); return v; }
+	Vector toLabFrame(Vector v) const { toLabFrame(v.x, v.y, v.z); return v; }
+};
+
 #ifdef USE_TRICLINIC_PBC
 /**
  * Periodic box. The box vectors are stored in lower-triangular form (GROMACS/LAMMPS/PDB convention): a=(ax,0,0), b=(bx,by,0), c=(cx,cy,cz).
@@ -355,6 +384,7 @@ struct PBCBox {
 	Real r_in2;                         // squared inscribed radius of the Voronoi cell: closer than this => minimum image guaranteed
 	int nrel;                           // number of Voronoi-relevant vector pairs (0 for orthorhombic boxes)
 	Real vx[7], vy[7], vz[7], vv[7];    // relevant vectors (each stands for +-v) and their squared norms
+	Rotation rot;                       // rotation of the coordinates with respect to the box
 	bool bco;                           // body-centered orthorhombic lattice (BCC, truncated octahedron, ...)
 	Real ux[3], uy[3], uz[3];           // unit vectors of the orthorhombic axes (bco only)
 	Real bL[3], biL[3], bhL[3];         // lengths of the orthorhombic cell, reciprocals and halves (bco only)
@@ -396,6 +426,13 @@ struct PBCBox {
 
 	/** Lengths |a|, |b|, |c| as a Vector */
 	operator Vector() const { return Vector(x, y, z); }
+
+	/** @return true if both boxes have the same vectors (rotation aside) */
+	bool hasEqualShape(const PBCBox& o) const {
+		const Real d[6]= {ax-o.ax, bx-o.bx, by-o.by, cx-o.cx, cy-o.cy, cz-o.cz};
+		for(Real v: d) if(std::fabs(v) > static_cast<Real>(0.01)) return false;
+		return true;
+	}
 
 	/** @return true if the box is orthorhombic */
 	bool isOrthorhombic() const { return nrel == 0; }
@@ -482,8 +519,18 @@ struct PBCBox {
 		}
 };
 #else
-	/** Without USE_TRICLINIC_PBC the periodic box is orthorhombic */
-	using PBCBox= Vector;
+/** Without USE_TRICLINIC_PBC the periodic box is orthorhombic: its three lengths, plus the rotation of the coordinates */
+struct PBCBox : public Vector {
+	Rotation rot;
+
+	PBCBox(Real a= 0, Real b= 0, Real c= 0): Vector(a, b, c) {}
+	PBCBox(const Vector& abc): Vector(abc) {}
+
+	/** @return true if both boxes have the same lengths (rotation aside) */
+	bool hasEqualShape(const PBCBox& o) const {
+		return std::fabs(x-o.x) <= 0.01 && std::fabs(y-o.y) <= 0.01 && std::fabs(z-o.z) <= 0.01;
+	}
+};
 #endif
 
 namespace detail {
@@ -509,7 +556,7 @@ namespace detail {
 		r0-= m*std::copysign(box.bhL[0], r0); r1-= m*std::copysign(box.bhL[1], r1); r2-= m*std::copysign(box.bhL[2], r2);
 	}
 
-	PBC_FORCE_INLINE void wrapPBC(Real& dx, Real& dy, Real& dz, const PBCBox& box) {
+	PBC_FORCE_INLINE void wrapAligned(Real& dx, Real& dy, Real& dz, const PBCBox& box) {
 		if(box.bco) {
 			Real r0, r1, r2;
 			bcoResidual(dx, dy, dz, box, r0, r1, r2);
@@ -541,27 +588,40 @@ namespace detail {
 	}
 
 	/** Squared norm of the minimum image of (dx,dy,dz): for body-centered orthorhombic lattices it is computed in the rotated frame, without rotating back */
-	PBC_FORCE_INLINE Real wrappedNorm2(Real dx, Real dy, Real dz, const PBCBox& box) {
+	PBC_FORCE_INLINE Real alignedNorm2(Real dx, Real dy, Real dz, const PBCBox& box) {
 		if(box.bco) {
 			Real r0, r1, r2;
 			bcoResidual(dx, dy, dz, box, r0, r1, r2);
 			return r0*r0 + r1*r1 + r2*r2;
 		}
-		wrapPBC(dx, dy, dz, box);
+		wrapAligned(dx, dy, dz, box);
 		return dx*dx + dy*dy + dz*dz;
 	}
 #else
 	/** Minimum image of the displacement (dx,dy,dz) for an orthorhombic box */
-	PBC_FORCE_INLINE void wrapPBC(Real& dx, Real& dy, Real& dz, const PBCBox& box) {
+	PBC_FORCE_INLINE void wrapAligned(Real& dx, Real& dy, Real& dz, const PBCBox& box) {
 		dx-= box.x * std::floor(dx / box.x + static_cast<Real>(0.5));
 		dy-= box.y * std::floor(dy / box.y + static_cast<Real>(0.5));
 		dz-= box.z * std::floor(dz / box.z + static_cast<Real>(0.5));
 	}
-	PBC_FORCE_INLINE Real wrappedNorm2(Real dx, Real dy, Real dz, const PBCBox& box) {
-		wrapPBC(dx, dy, dz, box);
+	PBC_FORCE_INLINE Real alignedNorm2(Real dx, Real dy, Real dz, const PBCBox& box) {
+		wrapAligned(dx, dy, dz, box);
 		return dx*dx + dy*dy + dz*dz;
 	}
 #endif
+
+	/** Minimum image of a displacement given in the frame of the coordinates */
+	PBC_FORCE_INLINE void wrapPBC(Real& dx, Real& dy, Real& dz, const PBCBox& box) {
+		if(!box.rot.active) { wrapAligned(dx, dy, dz, box); return; }
+		box.rot.toBoxFrame(dx, dy, dz);
+		wrapAligned(dx, dy, dz, box);
+		box.rot.toLabFrame(dx, dy, dz);
+	}
+	/** Squared norm of the minimum image: the norm does not change, so there is no need to rotate back */
+	PBC_FORCE_INLINE Real wrappedNorm2(Real dx, Real dy, Real dz, const PBCBox& box) {
+		if(box.rot.active) box.rot.toBoxFrame(dx, dy, dz);
+		return alignedNorm2(dx, dy, dz, box);
+	}
 }
 
 /**

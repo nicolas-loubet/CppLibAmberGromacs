@@ -26,7 +26,7 @@ Define before including the main header:
 | `CONSOLE_WIDTH` | Integer, controls progress bar width (default 150) |
 | `USE_FAST_READER` | AMBER only: fast sequential PDB reader. Assumes perfectly ordered PDB where each ATOM...TER block = one molecule in topology order |
 | `USE_VECTOR_TOPOLOGY` | Stores per-molecule atom data as `vector` instead of `map`. Reduces RAM for large systems. **Incompatible with LAMMPS** (excludes LAMMPS reader from build) |
-| `USE_TRICLINIC_PBC` (alias `USE_TRUNCATED_OCTAHEDRON`) | General triclinic periodic boxes (truncated octahedron, rhombic dodecahedron, any lengths/angles). `PBCBox` becomes a struct instead of an alias of `Vector`. See section 2.1 |
+| `USE_TRICLINIC_PBC` (alias `USE_TRUNCATED_OCTAHEDRON`) | General triclinic periodic boxes (truncated octahedron, rhombic dodecahedron, any lengths/angles). `PBCBox` holds the full box vectors instead of only the three lengths. See section 2.1 |
 
 ```cpp
 #define NOHUP
@@ -38,7 +38,7 @@ Define before including the main header:
 
 Rules for any code that touches the periodic box:
 
-- Type the box as `PBCBox` (`const PBCBox&` in parameters), **never as `Vector`**. Without the flag `PBCBox` is an alias of `Vector`, so this costs nothing; with the flag a `Vector` argument builds a temporary `PBCBox` on every call.
+- Type the box as `PBCBox` (`const PBCBox&` in parameters), **never as `Vector`**. A `Vector` parameter silently drops the box shape and the rotation (section 2.2).
 - The three PBC functions in `Vector.hpp` (`distancePBC`, `squaredDistancePBC`, `displacementPBC`) are the only place that implements the minimum image. Do not write `x -= L * floor(x / L + 0.5)` by hand elsewhere.
 - Box layout: lower-triangular, `a=(ax,0,0)`, `b=(bx,by,0)`, `c=(cx,cy,cz)`, in Å. `box.x/.y/.z` are |a|, |b|, |c|; `box.z` is not the height (use `box.cz`). A default `PBCBox` is empty (no wrapping).
 - Factories: `PBCBox::fromAngles(a,b,c,alpha,beta,gamma)` (degrees) and `PBCBox::fromLowerTriangular(ax,bx,by,cx,cy,cz)`; both throw `std::invalid_argument` on invalid boxes. `PBCBox(Vector)` is orthorhombic. `volumeBox()` is the cell volume, `isOrthorhombic()` the 90-degree check, and `Vector(box)` gives the lengths.
@@ -59,12 +59,18 @@ Rules for any code that touches the periodic box:
 
 ---
 
+### 2.2 Rotated coordinates
+
+- `conf.setRotationFrom(ref)` declares `conf` a rigid rotation of `ref` (same frame). The rotation is stored in `getBounds().rot` (`lab = R * box`); coordinates are not modified.
+- The PBC functions apply it. Code that depends on a box axis must rotate that axis, e.g. `bounds.rot.toLabFrame(Vector(0,0,1))` for the membrane normal.
+- Molecules split by the boundary are tolerated. Re-imaging after (not before) rotating corrupts the system, and it throws.
+
 ## 3. Type Aliases
 
 | Name | Underlying type |
 |---|---|
 | `Real` | `float` or `double` (defined globally, typically `float`) |
-| `PBCBox` | Periodic box. Alias of `Vector` (3 lengths) without `USE_TRICLINIC_PBC`; triclinic box struct with it |
+| `PBCBox` | Periodic box. Derives from `Vector` (3 lengths) without `USE_TRICLINIC_PBC`; triclinic box struct with it. Holds `rot` |
 | `NOT_CLASSIFIED` | `#define NOT_CLASSIFIED -314159265` — sentinel for unclassified molecules |
 
 ---
