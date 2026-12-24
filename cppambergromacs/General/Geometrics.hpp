@@ -120,11 +120,11 @@ namespace Geometrics {
 		Vector H2= pbc_vectors[2];
 		delete[] pbc_vectors;
 
-		const Real phy= angleBetweenRadians(H1_real-O_real,H2_real-O_real) / 2; //The /2 is because I need the angle between OH and b
-
 		//I step
 		Vector OH1= H1-O;
 		Vector OH2= H2-O;
+
+		const Real phy= angleBetweenRadians(OH1,OH2) / 2; //The /2 is because I need the angle between OH and b. PBC-corrected vectors
 
 		//II step
 		Vector b= OH1.getNormalized() + OH2.getNormalized();

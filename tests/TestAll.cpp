@@ -6,3 +6,4 @@
 #include "MoleculeTests.cpp"
 #include "GeneralTests.cpp"
 #include "ConfigurationTests.cpp"
+#include "TriclinicSignatureTests.cpp"
